@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>그린 로그 (Green Log)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@700&family=Nanum+Gothic:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --main-green: #56AB91;
+            --soft-green: #A8E6CF;
+            --accent-pink: #FF8B94;
+            --bg-pale: #F0F9F0;
+            --ink: #2D3436;
+        }
+
+        body {
+            font-family: 'Nanum Gothic', sans-serif;
+            background-color: #eef2f5;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 380px;
+            height: 780px;
+            background: white;
+            border-radius: 3rem;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.15);
+            overflow: hidden;
+            position: relative;
+            border: 8px solid #333;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 헤더: 표지(coverPage) 상태일 때는 아예 숨김 */
+        header {
+            background-color: var(--main-green);
+            color: white;
+            padding: 15px 20px;
+            text-align: center;
+            font-weight: bold;
+            display: none; /* 기본은 숨김 */
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+
+        /* 각 페이지 컨테이너 */
+        .page {
+            display: none; /* 기본은 모두 숨김 */
+            flex: 1;
+            overflow-y: auto;
+            flex-direction: column;
+            padding: 25px;
+        }
+
+        /* active 클래스가 붙은 페이지 하나만 보여줌 */
+        .page.active {
+            display: flex;
+        }
+
+        /* --- [표지 페이지 전용 스타일] --- */
+        #coverPage {
+            padding: 0; /* 표지는 여백 없이 전체 화면 느낌으로 */
+            background-color: white;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .logo-box {
+            width: 160px; height: 160px;
+            border: 4px solid var(--soft-green);
+            border-radius: 40px;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 70px; margin-bottom: 25px;
+            position: relative;
+        }
+        .logo-box::after {
+            content: '✨';
+            position: absolute; bottom: -10px; right: -10px;
+            background: var(--accent-pink); width: 45px; height: 45px;
+            border-radius: 50%; display: flex; justify-content: center; align-items: center;
+            font-size: 18px; border: 4px solid white;
+        }
+
+        .cover-title {
+            font-family: 'Comfortaa', cursive;
+            font-size: 3.5rem; color: var(--main-green);
+            margin: 0; letter-spacing: -2px;
+        }
+        .cover-sub { font-size: 1rem; color: #7f8c8d; margin-top: 15px; font-weight: bold; }
+        .cover-creator { font-size: 0.8rem; color: #bdc3c7; margin: 5px 0 40px 0; }
+
+        /* --- [입력 및 버튼 스타일] --- */
+        .input-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; color: var(--main-green); font-size: 0.9rem; }
+        input, textarea {
+            width: 100%; padding: 12px; border-radius: 12px; border: 2px solid var(--soft-green);
+            box-sizing: border-box; font-size: 1rem;
+        }
+        
+        .btn {
+            width: 100%; padding: 16px; border-radius: 20px; border: none;
+            cursor: pointer; font-weight: bold; font-size: 1.1rem;
+        }
+        .btn-primary { background: var(--main-green); color: white; }
+        .btn-accent { background: var(--accent-pink); color: white; margin-top: 15px; }
+
+        /* --- [달력 스타일] --- */
+        .cal-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+        .day {
+            aspect-ratio: 1; border-radius: 8px; border: 1px solid var(--soft-green);
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+            font-size: 0.8rem; position: relative; background: white;
+        }
+        .day.has-log { background-color: var(--soft-green); font-weight: bold; color: var(--main-green); }
+        .day.has-log::after { content: '🌿'; position: absolute; bottom: 2px; font-size: 0.5rem; }
+
+        .photo-preview {
+            width: 100%; height: 150px; background: #f9f9f9; border: 2px dashed var(--main-green);
+            border-radius: 12px; margin-top: 5px; overflow: hidden; display: none;
+        }
+        .photo-preview img { width: 100%; height: 100%; object-fit: cover; }
+
+        #reportArea { background: white; padding: 20px; border: 2px solid var(--soft-green); border-radius: 15px; }
+        .report-header { text-align: center; border-bottom: 2px solid var(--soft-green); padding-bottom: 10px; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header id="mainHeader">
+        <span>🌿 그린 로그</span>
+        <button onclick="resetData()" style="background:none; border:none; color:white; font-size:0.7rem; text-decoration:underline; cursor:pointer;">초기화</button>
+    </header>
+
+    <div class="page active" id="coverPage">
+        <div class="logo-box">🌿</div>
+        <h1 class="cover-title">Green Log</h1>
+        <div class="cover-sub">윤슬초등학교 5학년</div>
+        <div class="cover-sub" style="margin-top:0;">함께 만드는 식물 관찰 일지</div>
+        <div class="cover-creator">만든이 : 두두선생님(5반)</div>
+        <div style="width:80%;">
+            <button class="btn btn-primary" onclick="goToStart()">기록 시작하기</button>
+        </div>
+    </div>
+
+    <div class="page" id="startPage">
+        <h3 style="text-align: center; color: var(--main-green);">정보를 입력해 주세요</h3>
+        <div class="input-group" style="display: flex; gap: 10px;">
+            <div style="flex:1;"><label>반</label><input type="number" id="uClass" placeholder="5"></div>
+            <div style="flex:1;"><label>번호</label><input type="number" id="uNum" placeholder="12"></div>
+        </div>
+        <div class="input-group"><label>이름</label><input type="text" id="uName" placeholder="홍길동"></div>
+        <div class="input-group"><label>내 식물 별명</label><input type="text" id="pNick" placeholder="토망이"></div>
+        <button class="btn btn-primary" onclick="saveInfo()">저장하고 시작하기</button>
+    </div>
+
+    <div class="page" id="calPage">
+        <div class="cal-nav">
+            <button onclick="changeMonth(-1)">◀</button>
+            <h3 id="monthTitle">2026년 5월</h3>
+            <button onclick="changeMonth(1)">▶</button>
+        </div>
+        <div class="cal-grid" id="calendar"></div>
+        <button class="btn btn-accent" onclick="showPage('finalPage')">🏁 최종 관찰 완료</button>
+    </div>
+
+    <div class="page" id="logPage">
+        <h3 id="logTitle" style="color: var(--main-green);">0월 0일 일지</h3>
+        <div class="input-group">
+            <label>📷 사진 첨부</label>
+            <input type="file" accept="image/*" onchange="preview(this)">
+            <div class="photo-preview" id="preBox"><img src="" id="preImg"></div>
+        </div>
+        <div class="input-group"><label>📏 키 (cm)</label><input type="number" id="hIn"></div>
+        <div class="input-group"><label>🔍 관찰 내용</label><textarea id="dIn" rows="3"></textarea></div>
+        <div class="input-group"><label>💭 생각이나 느낌</label><textarea id="fIn" rows="3"></textarea></div>
+        <button class="btn btn-primary" onclick="saveLog()">일지 저장</button>
+        <button class="btn" style="background:#eee; margin-top:10px;" onclick="showPage('calPage')">취소</button>
+    </div>
+
+    <div class="page" id="finalPage">
+        <h3>🎓 프로젝트 소감</h3>
+        <textarea id="finalRef" rows="12" placeholder="식물을 키우며 느낀 점을 적어주세요."></textarea>
+        <button class="btn btn-primary" onclick="generateReport()">보고서 확인하기</button>
+    </div>
+
+    <div class="page" id="reportPage">
+        <div id="reportArea">
+            <div class="report-header">
+                <h2 style="margin:0; color: var(--main-green);">🌱 식물 관찰 보고서</h2>
+                <p id="reportInfo" style="font-weight: bold; margin-top: 10px;"></p>
+            </div>
+            <div id="reportList"></div>
+            <div id="reportTotal" style="margin-top:20px; padding:10px; background:var(--bg-pale); border-radius:10px;"></div>
+        </div>
+        <button class="btn btn-accent" onclick="downloadImg()">🖼️ 이미지로 저장하기</button>
+        <button class="btn" style="background:#eee; margin-top:15px;" onclick="showPage('calPage')">달력으로 돌아가기</button>
+    </div>
+</div>
+
+<script>
+    let currentM = 5;
+    let selectedD = "";
+    let logs = JSON.parse(localStorage.getItem('gLog_logs')) || {};
+    let user = JSON.parse(localStorage.getItem('gLog_user')) || null;
+
+    // 첫 실행 시 유저 정보 있으면 바로 달력으로
+    window.onload = () => {
+        if(user) {
+            document.getElementById('uClass').value = user.c;
+            document.getElementById('uNum').value = user.n;
+            document.getElementById('uName').value = user.m;
+            document.getElementById('pNick').value = user.pk;
+            drawCal();
+            showPage('calPage');
+        }
+    };
+
+    function goToStart() { showPage('startPage'); }
+
+    function saveInfo() {
+        const c = document.getElementById('uClass').value;
+        const n = document.getElementById('uNum').value;
+        const m = document.getElementById('uName').value;
+        if(!c || !n || !m) return alert("반, 번호, 이름을 모두 입력하세요!");
+        user = { c, n, m, pk: document.getElementById('pNick').value };
+        localStorage.setItem('gLog_user', JSON.stringify(user));
+        drawCal();
+        showPage('calPage');
+    }
+
+    function drawCal() {
+        const cal = document.getElementById('calendar');
+        cal.innerHTML = "";
+        document.getElementById('monthTitle').innerText = `2026년 ${currentM}월`;
+        const days = currentM === 5 ? 31 : 30;
+        for (let i = 1; i <= days; i++) {
+            const key = `${currentM}-${i}`;
+            const div = document.createElement('div');
+            div.className = "day" + (logs[key] ? " has-log" : "");
+            div.innerText = i;
+            div.onclick = () => {
+                selectedD = key;
+                document.getElementById('logTitle').innerText = `${currentM}월 ${i}일 일지`;
+                const data = logs[key] || {h:'', d:'', f:'', i:''};
+                document.getElementById('hIn').value = data.h;
+                document.getElementById('dIn').value = data.d;
+                document.getElementById('fIn').value = data.f;
+                document.getElementById('preImg').src = data.i || "";
+                document.getElementById('preBox').style.display = data.i ? "block" : "none";
+                showPage('logPage');
+            };
+            cal.appendChild(div);
+        }
+    }
+
+    function saveLog() {
+        logs[selectedD] = {
+            h: document.getElementById('hIn').value,
+            d: document.getElementById('dIn').value,
+            f: document.getElementById('fIn').value,
+            i: document.getElementById('preImg').src
+        };
+        localStorage.setItem('gLog_logs', JSON.stringify(logs));
+        drawCal();
+        showPage('calPage');
+    }
+
+    function generateReport() {
+        document.getElementById('reportInfo').innerText = `5학년 ${user.c}반 ${user.n}번 ${user.m} (식물: ${user.pk})`;
+        const list = document.getElementById('reportList');
+        list.innerHTML = "";
+        Object.keys(logs).sort((a,b) => {
+            const [am, ad] = a.split('-').map(Number);
+            const [bm, bd] = b.split('-').map(Number);
+            return am === bm ? ad - bd : am - bm;
+        }).forEach(k => {
+            const l = logs[k];
+            list.innerHTML += `<div style="border-bottom:1px solid #eee; padding:10px 0;">
+                <strong>📅 ${k.replace('-','월 ')}일</strong> (📏 ${l.h}cm)<br>
+                🔍 관찰: ${l.d}<br>💭 생각: ${l.f}
+                ${l.i ? `<img src="${l.i}" style="width:100%; border-radius:10px; margin-top:5px;">` : ""}
+            </div>`;
+        });
+        document.getElementById('reportTotal').innerHTML = `<strong>🎓 최종 소감</strong><br>${document.getElementById('finalRef').value.replace(/\n/g,'<br>')}`;
+        showPage('reportPage');
+    }
+
+    function downloadImg() {
+        html2canvas(document.getElementById('reportArea'), { scale: 2 }).then(canvas => {
+            const a = document.createElement('a');
+            a.download = `그린로그_${user.m}.png`;
+            a.href = canvas.toDataURL();
+            a.click();
+        });
+    }
+
+    function showPage(id) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        // 표지 페이지일때만 헤더 숨기기
+        document.getElementById('mainHeader').style.display = (id === 'coverPage') ? 'none' : 'flex';
+    }
+
+    function changeMonth(v) {
+        currentM = (currentM === 5 && v === 1) ? 6 : (currentM === 6 && v === -1) ? 5 : currentM;
+        drawCal();
+    }
+
+    function preview(input) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('preBox').style.display = "block";
+                document.getElementById('preImg').src = e.target.result;
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function resetData() {
+        if(confirm("모든 기록이 삭제됩니다. 초기화할까요?")) {
+            localStorage.clear();
+            location.reload();
+        }
+    }
+</script>
+</body>
+</html>
